@@ -1,3 +1,21 @@
+// Halcyon Reach — entry for the make.fun bounty best-space-exploration-game-20261204-1200.
+//
+// Halcyon Reach is a browser space exploration game: chart star systems, survey planets, manage
+// fuel and hull, and log discoveries across a seeded galaxy. The playable game lives in this
+// directory's game/ folder as plain static files (game/index.html and its ES modules, no library
+// and no network request), with screenshots/ beside it.
+//
+// This main.ts is the program/v1 harness entrypoint. It copies game/ and screenshots/ from beside
+// this file into the output directory (MAKEFUN_OUTPUT_DIR, or /output in the grader's container)
+// and then builds the source dossier, dossier.json, from that game/ tree with the vendored
+// make.fun library, applying the scorer's caps. If buildDossier refuses the entry, main.ts prints
+// every refusal reason and exits 1 so a local run shows exactly what to fix.
+//
+// Serve the game locally with `node serve.ts`, then open http://localhost:8080.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// ---- kit starter notes (kept for reference) ----
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -20,34 +38,50 @@ import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Halcyon Reach hand-in layout: the directory names and the dossier file the harness expects,
+// named once here instead of repeated as literals through the copy and write paths below.
+const GAME_DIR_NAME = 'game' as const;
+const SCREENSHOTS_DIR_NAME = 'screenshots';
+const DOSSIER_FILE_NAME = 'dossier.json';
+const DEFAULT_OUTPUT_DIR = '/output';
+
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? DEFAULT_OUTPUT_DIR;
 
 mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+cpSync(join(here, GAME_DIR_NAME), join(out, GAME_DIR_NAME), { recursive: true });
+mkdirSync(join(out, SCREENSHOTS_DIR_NAME), { recursive: true });
+if (existsSync(join(here, SCREENSHOTS_DIR_NAME))) cpSync(join(here, SCREENSHOTS_DIR_NAME), join(out, SCREENSHOTS_DIR_NAME), { recursive: true });
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
 // screenshots/ and dossier.json).
+// The scorer's cap values, named so the dossier limits read as intent rather than bare numbers.
+const DOSSIER_TEXT_MAX_BYTES = 163840; // 160 KiB of dossier text
+const SCREENSHOT_MAX_COUNT = 4;
+const SCREENSHOT_MAX_BYTES = 262144; // 256 KiB per screenshot
+const GAME_MAX_FILES = 993;
+const GAME_MAX_BYTES = 50331648; // 48 MiB of game files in all
+const GAME_PATH_MAX_BYTES_CAP = 1000;
+
 const caps: DossierCaps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
+  text_max_bytes: DOSSIER_TEXT_MAX_BYTES,
+  screenshots: { max: SCREENSHOT_MAX_COUNT, max_bytes: SCREENSHOT_MAX_BYTES },
+  game_max_files: GAME_MAX_FILES,
+  game_max_bytes: GAME_MAX_BYTES,
+  game_path_max_bytes: GAME_PATH_MAX_BYTES_CAP,
 };
 try {
   writeFileSync(
-    join(out, 'dossier.json'),
+    join(out, DOSSIER_FILE_NAME),
     buildDossier(out, caps),
   );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
-  console.error(refusalReport(out, 'game', caps, err));
+  console.error(refusalReport(out, GAME_DIR_NAME, caps, err));
   process.exitCode = 1;
 }
 
