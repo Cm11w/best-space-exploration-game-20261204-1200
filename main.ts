@@ -1,9 +1,14 @@
 // Halcyon Reach — entry for the make.fun bounty best-space-exploration-game-20261204-1200.
 //
-// Halcyon Reach is a browser space exploration game: chart star systems, survey planets, manage
-// fuel and hull, and log discoveries across a seeded galaxy. The playable game lives in this
-// directory's game/ folder as plain static files (game/index.html and its ES modules, no library
-// and no network request), with screenshots/ beside it.
+// Halcyon Reach is a browser space exploration game: fly the survey ship SSV Halcyon across the
+// Vesper system, scan eight worlds from orbit, land the rover Patience to gather two samples on
+// each, refit after worlds 2, 4 and 6, and dock home before Sol 10 ends. Fuel and hull are the
+// decisions: depots refill and patch, asteroid belts bite, gravity slingshots are free speed.
+// The camera closes in on approach so each world fills the frame, a star-chart minimap tracks
+// every world and the way home, and the discovery log writes two lines of lore per charted world.
+// The playable game lives in this directory's game/ folder as plain static files (game/index.html
+// and its ES modules, no library and no network request), with screenshots/ beside it: the orbit
+// scan is the cover, then the rover surface, the title, and the completed expedition.
 //
 // This main.ts is the program/v1 harness entrypoint. It copies game/ and screenshots/ from beside
 // this file into the output directory (MAKEFUN_OUTPUT_DIR, or /output in the grader's container)
