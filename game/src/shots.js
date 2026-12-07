@@ -126,6 +126,15 @@ export function stageShot(name, world) {
   runUntil(() => state.charted >= 3);
   runUntil(() => state.scanT > 1.1 && state.scanTarget);
   if (!(state.scanT > 0)) for (let i = 0; i < 2 / STEP && state.mode !== MODE_OVER; i++) world.step(STEP, pilot(state));
+  // frame the scan: hold station up-left of the world so the planet,
+  // its ring and its label all sit clear of the HUD panels
+  if (state.scanTarget) {
+    const w = state.scanTarget;
+    state.ship.x = w.pos.x - 92; state.ship.y = w.pos.y - 96;
+    state.ship.vx = 0; state.ship.vy = 0;
+    state.ship.angle = Math.atan2(w.pos.y - state.ship.y, w.pos.x - state.ship.x);
+    state.scanT = SHIP.scanSeconds * 0.55;
+  }
   void MISSION;
   return { screen: SCREEN_PLAY };
 }

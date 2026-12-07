@@ -35,11 +35,23 @@ const ui = {
   prompt: '', project: (x, y) => ({ x, y }),
 };
 
+// Proximity zoom: the camera closes in as the ship nears a world or the
+// star, so planets fill the frame on approach and the whole system
+// opens up on long crossings.
+function proximityZoom() {
+  let d = Math.hypot(state.ship.x, state.ship.y);
+  for (const w of state.worlds) d = Math.min(d, Math.hypot(w.pos.x - state.ship.x, w.pos.y - state.ship.y));
+  if (d < 240) return 1.35;
+  if (d < 520) return 0.95;
+  return 0.62;
+}
+
 const shot = params.get('shot');
 if (shot) {
   const staged = stageShot(shot, world);
   ui.screen = staged.screen;
   ui.cam.x = state.ship.x; ui.cam.y = state.ship.y;
+  ui.cam.zoom = proximityZoom();
 }
 
 function nearestUncharted() {
@@ -166,7 +178,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dtMs = Math.min(100, now - last); last = now;
   handleTaps(); handleClick();
-  if (ui.screen === SCREEN_PLAY && !ui.paused && !ui.chart && !ui.fullLog) {
+  // screenshot scenes hold their staged moment still for the camera
+  if (!shot && ui.screen === SCREEN_PLAY && !ui.paused && !ui.chart && !ui.fullLog) {
     acc += dtMs / 1000;
     let guard = 0;
     while (acc >= STEP && guard < 8) {
@@ -181,6 +194,7 @@ function loop(now) {
   const tx = state.ship.x + state.ship.vx * lead, ty = state.ship.y + state.ship.vy * lead;
   ui.cam.x += (tx - ui.cam.x) * 0.08;
   ui.cam.y += (ty - ui.cam.y) * 0.08;
+  ui.cam.zoom += (proximityZoom() - ui.cam.zoom) * 0.05;
   ui.prompt = computePrompt();
   render(ctx, state, ui);
   status.textContent = 'Halcyon Reach: ' + state.charted + ' of 8 worlds charted, Sol ' + state.sol + ', fuel ' + Math.round(state.fuel) + ', hull ' + Math.round(state.hull) + '. ' + ui.prompt;

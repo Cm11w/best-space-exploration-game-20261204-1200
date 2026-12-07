@@ -53,8 +53,16 @@ function wrapText(ctx, text, x, y, maxW, lh, maxLines) {
   return lines;
 }
 
-function drawPlanet(ctx, w, sx, sy, scale, t) {
-  const r = w.radius * scale;
+// Planets are drawn larger than their collision radius so a world fills
+// the frame on approach; the simulation radius in config.js is untouched.
+const PLANET_VISUAL = 1.9;
+
+function drawPlanet(ctx, w, sx, sy, scale, t, labels = true) {
+  const r = w.radius * scale * PLANET_VISUAL;
+  // atmosphere glow
+  const ag = ctx.createRadialGradient(sx, sy, r * 0.9, sx, sy, r * 1.55);
+  ag.addColorStop(0, 'rgba(140,200,255,0.20)'); ag.addColorStop(1, 'rgba(140,200,255,0)');
+  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(sx, sy, r * 1.55, 0, 6.283); ctx.fill();
   const g = ctx.createRadialGradient(sx - r * 0.35, sy - r * 0.35, r * 0.15, sx, sy, r * 1.15);
   g.addColorStop(0, w.colors[0]); g.addColorStop(0.55, w.colors[1]); g.addColorStop(1, w.colors[2]);
   ctx.fillStyle = g;
@@ -63,13 +71,20 @@ function drawPlanet(ctx, w, sx, sy, scale, t) {
   ctx.save();
   ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.clip();
   const pr = makeRandom(w.name.length * 131 + w.orbit);
-  ctx.globalAlpha = 0.28; ctx.fillStyle = w.colors[2];
-  for (let i = 0; i < 4; i++) ctx.fillRect(sx - r, sy - r + (i * 0.5 + pr() * 0.2) * r, r * 2, r * (0.1 + pr() * 0.12));
-  ctx.globalAlpha = 0.35; ctx.fillStyle = w.colors[0];
-  for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(sx + (pr() - 0.5) * r * 1.3, sy + (pr() - 0.5) * r * 1.3, r * (0.08 + pr() * 0.16), 0, 6.283); ctx.fill(); }
-  ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.5; ctx.fillStyle = w.colors[2];
+  for (let i = 0; i < 6; i++) ctx.fillRect(sx - r, sy - r + (i * 0.34 + pr() * 0.14) * r, r * 2, r * (0.08 + pr() * 0.13));
+  ctx.globalAlpha = 0.45; ctx.fillStyle = w.colors[0];
+  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(sx + (pr() - 0.5) * r * 1.3, sy + (pr() - 0.5) * r * 1.3, r * (0.06 + pr() * 0.17), 0, 6.283); ctx.fill(); }
+  ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffffff';
   ctx.beginPath(); ctx.ellipse(sx, sy - r * 0.82, r * 0.5, r * 0.2, 0, 0, 6.283); ctx.fill();
+  // night terminator on the far side from the star light
+  const tg = ctx.createLinearGradient(sx - r, sy, sx + r, sy);
+  tg.addColorStop(0, 'rgba(255,255,255,0.10)'); tg.addColorStop(0.55, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(2,4,14,0.55)');
+  ctx.globalAlpha = 1; ctx.fillStyle = tg; ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
   ctx.restore();
+  // lit rim
+  ctx.strokeStyle = 'rgba(220,240,255,0.35)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(sx, sy, r - 1, 0, 6.283); ctx.stroke();
   if (w.name === 'HALO') {
     ctx.strokeStyle = 'rgba(255,233,168,0.75)'; ctx.lineWidth = Math.max(2, r * 0.09);
     ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.55, r * 0.42, -0.25, 0, 6.283); ctx.stroke();
@@ -80,7 +95,8 @@ function drawPlanet(ctx, w, sx, sy, scale, t) {
   ctx.lineWidth = 2.5;
   if (w.charted) { ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(sx, sy, r + 6, 0, 6.283); ctx.stroke(); }
   else if (w.scanned) { ctx.strokeStyle = CYAN; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(sx, sy, r + 6 + Math.sin(t * 3) * 2, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); }
-  ctx.font = 'bold ' + Math.max(13, Math.min(19, r * 0.62)) + 'px system-ui, sans-serif';
+  if (!labels) return;
+  ctx.font = 'bold ' + Math.max(13, Math.min(20, r * 0.4)) + 'px system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.fillStyle = INK;
   ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 5;
   ctx.fillText(w.name, sx, sy + r + 22);
@@ -90,8 +106,15 @@ function drawPlanet(ctx, w, sx, sy, scale, t) {
 }
 
 function drawShip(ctx, x, y, angle, t, invuln) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(1.85, 1.85);
   if (invuln > 0 && Math.floor(t * 14) % 2 === 0) ctx.globalAlpha = 0.45;
+  // engine glow and flickering exhaust plume
+  const eg = ctx.createRadialGradient(-12, 0, 1, -12, 0, 16);
+  eg.addColorStop(0, 'rgba(140,220,255,0.85)'); eg.addColorStop(1, 'rgba(140,220,255,0)');
+  ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(-12, 0, 16, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(120,210,255,0.8)';
+  const flick = 10 + Math.sin(t * 31) * 3;
+  ctx.beginPath(); ctx.moveTo(-9, 3); ctx.lineTo(-9 - flick, 0); ctx.lineTo(-9, -3); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffb36b';
   ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, 9); ctx.lineTo(-5, 0); ctx.lineTo(-10, -9); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff3d6';
@@ -109,12 +132,15 @@ function drawOrbit(ctx, state, cam, backdrop) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const toX = (wx) => (wx - cam.x) * cam.zoom + W / 2;
   const toY = (wy) => (wy - cam.y) * cam.zoom + H / 2;
-  // nebula wash
+  // nebula wash in three hues so deep space never reads as flat black
+  const nebHues = ['rgba(90,70,190,', 'rgba(30,140,170,', 'rgba(160,60,130,'];
+  let nebI = 0;
   for (const n of NEBULA) {
     const x = toX(n.x * 0.4), y = toY(n.y * 0.4);
-    const ng = ctx.createRadialGradient(x, y, 4, x, y, 130 * cam.zoom + 40);
-    ng.addColorStop(0, 'rgba(90,70,180,0.10)'); ng.addColorStop(1, 'rgba(90,70,180,0)');
-    ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(x, y, 130 * cam.zoom + 40, 0, 6.283); ctx.fill();
+    const hue = nebHues[nebI++ % 3];
+    const ng = ctx.createRadialGradient(x, y, 4, x, y, 190 * cam.zoom + 60);
+    ng.addColorStop(0, hue + '0.20)'); ng.addColorStop(1, hue + '0)');
+    ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(x, y, 190 * cam.zoom + 60, 0, 6.283); ctx.fill();
   }
   ctx.fillStyle = '#cfe2ff';
   for (const s of STARFIELD) {
@@ -177,14 +203,17 @@ function drawOrbit(ctx, state, cam, backdrop) {
     ctx.beginPath(); ctx.moveTo(toX(state.ship.x), toY(state.ship.y)); ctx.lineTo(toX(state.target.x), toY(state.target.y)); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.arc(toX(state.target.x), toY(state.target.y), 9, 0, 6.283); ctx.stroke();
   }
-  for (const w of state.worlds) drawPlanet(ctx, w, toX(w.pos.x), toY(w.pos.y), cam.zoom, state.t);
+  for (const w of state.worlds) drawPlanet(ctx, w, toX(w.pos.x), toY(w.pos.y), cam.zoom, state.t, !backdrop);
   // scan ring
   if (state.scanTarget && state.scanT > 0) {
     const w = state.scanTarget;
+    const vr = w.radius * cam.zoom * PLANET_VISUAL;
     ctx.strokeStyle = CYAN; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(toX(w.pos.x), toY(w.pos.y), w.radius * cam.zoom + 14, -Math.PI / 2, -Math.PI / 2 + (state.scanT / SHIP.scanSeconds) * 6.283); ctx.stroke();
-    ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = CYAN; ctx.textAlign = 'center';
-    ctx.fillText('SCANNING ' + w.name + '…', toX(w.pos.x), toY(w.pos.y) - w.radius * cam.zoom - 22);
+    ctx.beginPath(); ctx.arc(toX(w.pos.x), toY(w.pos.y), vr + 14, -Math.PI / 2, -Math.PI / 2 + (state.scanT / SHIP.scanSeconds) * 6.283); ctx.stroke();
+    ctx.font = 'bold 17px system-ui, sans-serif'; ctx.fillStyle = CYAN; ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 5;
+    ctx.fillText('SCANNING ' + w.name + '…', toX(w.pos.x), toY(w.pos.y) - vr - 22);
+    ctx.shadowBlur = 0;
   }
   // particles + ship (skipped on the title backdrop, where text owns the centre)
   if (!backdrop) {
@@ -206,8 +235,11 @@ function drawOrbit(ctx, state, cam, backdrop) {
     ctx.fillStyle = w.scanned ? CYAN : GOLD;
     ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 6); ctx.lineTo(-7, -6); ctx.closePath(); ctx.fill(); ctx.restore();
     ctx.fillStyle = w.scanned ? CYAN : GOLD; ctx.textAlign = 'center';
-    ctx.fillText(w.name, cx, cy + 22);
+    ctx.fillText(w.name, Math.max(52, Math.min(W - 52, cx)), cy + 22);
   }
+  // title and end screens sit on this backdrop: dim it so foreground
+  // text never fights planet labels or rings behind it
+  if (backdrop) { ctx.fillStyle = 'rgba(3,5,15,0.52)'; ctx.fillRect(0, 0, W, H); }
   return { toX, toY };
 }
 
@@ -241,15 +273,20 @@ function drawSurface(ctx, state) {
     ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, c.r, c.r * 0.62, 0, 0, 6.283); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - 3, c.r, c.r * 0.62, 0, Math.PI, 6.283); ctx.stroke();
   }
-  // horizon sky band with the star and the ship in orbit
+  // horizon sky band: distant ridge silhouette under a star field.
+  // The HUD panels own the top corners, so the band keeps its art in
+  // the centre where nothing else draws.
   ctx.fillStyle = 'rgba(5,8,20,0.92)'; ctx.fillRect(0, 0, W, 86);
-  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(W - 150, 40, 17, 0, 6.283); ctx.fill();
-  ctx.font = 'bold 15px system-ui, sans-serif'; ctx.fillStyle = GOLD; ctx.textAlign = 'center';
-  ctx.fillText('★ VESPER', W - 150, 74);
-  drawShip(ctx, 170, 40, 0.3, state.t, 0);
-  ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = CYAN;
-  ctx.fillText('SSV HALCYON IN ORBIT', 170, 74);
-  ctx.font = 'bold 24px system-ui, sans-serif'; ctx.fillStyle = INK;
+  const sk = makeRandom((w.surfaceSeed % 99991) + 11);
+  ctx.fillStyle = '#dfeaff';
+  for (let i = 0; i < 60; i++) { ctx.globalAlpha = 0.35 + sk() * 0.6; ctx.fillRect(sk() * W, sk() * 70, 1.8, 1.8); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(W / 2 + 330, 30, 11, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(10,6,16,0.85)';
+  ctx.beginPath(); ctx.moveTo(0, 86);
+  for (let x = 0; x <= W; x += 64) ctx.lineTo(x + 32, 86 - 10 - sk() * 22), ctx.lineTo(x + 64, 86);
+  ctx.closePath(); ctx.fill();
+  ctx.font = 'bold 24px system-ui, sans-serif'; ctx.fillStyle = INK; ctx.textAlign = 'center';
   ctx.fillText('SURFACE — ' + w.name + ' · ' + w.kind.toUpperCase(), W / 2, 38);
   ctx.font = '15px system-ui, sans-serif'; ctx.fillStyle = GOLD;
   ctx.fillText('Samples ' + w.samplesGot + '/' + ROVER.needPerWorld + ' needed · hold E on a glowing node · return to the lander', W / 2, 64);
@@ -375,6 +412,28 @@ function drawHud(ctx, state, ui) {
   ctx.font = '12.5px system-ui, sans-serif'; ctx.fillStyle = DIM;
   ctx.fillText('WASD thrust · Shift boost · Space brake · E action', W - 414, H - 38);
   ctx.fillText('Mouse: hold = thrust to cursor · click world = course', W - 414, H - 20);
+  // star-chart minimap between the log and the prompt: every world, the
+  // ship, and the way home at a glance, with live speed and range
+  if (state.mode !== MODE_ROVER) {
+    panel(ctx, 662, H - 148, 178, 134);
+    const mx = 751, my = H - 92, ms = 52 / 1180;
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillStyle = GOLD; ctx.textAlign = 'center';
+    ctx.fillText('STAR CHART · M', mx, H - 130);
+    ctx.strokeStyle = 'rgba(140,180,240,0.25)'; ctx.lineWidth = 1;
+    for (const w of state.worlds) { ctx.beginPath(); ctx.arc(mx, my, w.orbit * ms, 0, 6.283); ctx.stroke(); }
+    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(mx, my, 3.5, 0, 6.283); ctx.fill();
+    for (const w of state.worlds) {
+      ctx.fillStyle = w.charted ? GOLD : w.scanned ? CYAN : '#7d94b8';
+      ctx.beginPath(); ctx.arc(mx + w.pos.x * ms, my + w.pos.y * ms, w.charted || w.scanned ? 3.4 : 2.6, 0, 6.283); ctx.fill();
+    }
+    ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(mx + state.home.pos.x * ms, my + state.home.pos.y * ms, 4.5, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(mx + state.ship.x * ms, my + state.ship.y * ms, 3, 0, 6.283); ctx.fill();
+    ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = DIM;
+    const spd = Math.round(Math.hypot(state.ship.vx, state.ship.vy));
+    ctx.fillText('VEL ' + spd + ' px/s', mx, H - 24);
+    ctx.textAlign = 'left';
+  }
   // banner
   if (state.banner) {
     const a = Math.min(1, state.banner.t / 0.5);
@@ -541,7 +600,7 @@ function drawTitle(ctx, state, howto) {
 
 function drawOver(ctx, state) {
   const W = VIEW.width, H = VIEW.height;
-  drawOrbit(ctx, state, { x: state.ship.x, y: state.ship.y, zoom: 0.5 });
+  drawOrbit(ctx, state, { x: state.ship.x, y: state.ship.y, zoom: 0.5 }, true);
   ctx.fillStyle = 'rgba(3,5,15,0.72)'; ctx.fillRect(0, 0, W, H);
   const win = state.over.win;
   panel(ctx, W / 2 - 460, 90, 920, 620);
